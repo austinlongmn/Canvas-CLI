@@ -3,7 +3,7 @@
  */
 
 import { describe, test, expect, beforeEach, afterEach } from "bun:test";
-import fs from "fs";
+import fs, { writeFileSync } from "fs";
 import os from "os";
 import path from "path";
 import {
@@ -15,33 +15,73 @@ import {
   readConfig,
 } from "../lib/config";
 
-const TEST_CONFIG_PATH = path.join(os.homedir(), ".canvaslms-cli-config.json");
-let originalConfigContent: string | null = null;
+const LEGACY_TEST_CONFIG_PATH = path.join(
+  os.homedir(),
+  ".canvaslms-cli-config.json",
+);
+
+const XDG_TEST_CONFIG_PATH =
+  os.platform() != "win32"
+    ? path.join(
+        os.homedir(),
+        ".config",
+        "caphefalumi.canvas-cli",
+        "config.json",
+      )
+    : path.join(
+        process.env.LOCALAPPDATA!,
+        "caphefalumi.canvas-cli",
+        "config.json",
+      );
+
+const CONFIG_PATHS = {
+  legacy: LEGACY_TEST_CONFIG_PATH,
+  current: XDG_TEST_CONFIG_PATH,
+} as const;
+
+let originalConfigContent: {
+  -readonly [LocationName in keyof typeof CONFIG_PATHS]: string | null;
+} = { legacy: null, current: null };
+
+const CONFIG_LOCATION_NAMES: (keyof typeof CONFIG_PATHS)[] = [
+  "legacy",
+  "current",
+];
+
 let hadOriginalConfig = false;
 
 beforeEach(() => {
   // Backup existing config if it exists
-  if (fs.existsSync(TEST_CONFIG_PATH)) {
-    hadOriginalConfig = true;
-    originalConfigContent = fs.readFileSync(TEST_CONFIG_PATH, "utf8");
-  }
-  // Clean up any existing test config
-  if (fs.existsSync(TEST_CONFIG_PATH)) {
-    fs.unlinkSync(TEST_CONFIG_PATH);
+  for (const locationName of CONFIG_LOCATION_NAMES) {
+    if (fs.existsSync(CONFIG_PATHS[locationName])) {
+      hadOriginalConfig = true;
+      originalConfigContent[locationName as keyof typeof CONFIG_PATHS] =
+        fs.readFileSync(CONFIG_PATHS[locationName], "utf8");
+    }
+    // Clean up any existing test config
+    if (fs.existsSync(CONFIG_PATHS[locationName])) {
+      fs.unlinkSync(CONFIG_PATHS[locationName]);
+    }
   }
 });
 
 afterEach(() => {
   // Clean up test config
-  if (fs.existsSync(TEST_CONFIG_PATH)) {
-    fs.unlinkSync(TEST_CONFIG_PATH);
+  for (const locationName of CONFIG_LOCATION_NAMES) {
+    if (fs.existsSync(CONFIG_PATHS[locationName])) {
+      fs.unlinkSync(CONFIG_PATHS[locationName]);
+    }
+    // Restore original config if it existed
+    if (hadOriginalConfig && originalConfigContent[locationName]) {
+      fs.writeFileSync(
+        CONFIG_PATHS[locationName],
+        originalConfigContent[locationName],
+        "utf8",
+      );
+    }
+    hadOriginalConfig = false;
+    originalConfigContent[locationName] = null;
   }
-  // Restore original config if it existed
-  if (hadOriginalConfig && originalConfigContent) {
-    fs.writeFileSync(TEST_CONFIG_PATH, originalConfigContent, "utf8");
-  }
-  hadOriginalConfig = false;
-  originalConfigContent = null;
 });
 
 describe("Config Library - Default Config", () => {
@@ -75,7 +115,8 @@ describe("Config Library - Config Path", () => {
     const configPath = getConfigPath();
 
     expect(configPath).toContain(os.homedir());
-    expect(configPath).toContain(".canvaslms-cli-config.json");
+    expect(configPath).toContain("caphefalumi.canvas-cli");
+    expect(configPath).toContain("config.json");
   });
 
   test("getConfigPath is absolute path", () => {
@@ -109,7 +150,7 @@ describe("Config Library - Save Config", () => {
     const result = saveConfig("test.instructure.com", "test-token-123");
 
     expect(result).toBe(true);
-    expect(fs.existsSync(TEST_CONFIG_PATH)).toBe(true);
+    expect(fs.existsSync(XDG_TEST_CONFIG_PATH)).toBe(true);
   });
 
   test("saveConfig saves correct domain and token", () => {
@@ -120,6 +161,42 @@ describe("Config Library - Save Config", () => {
     expect(saved?.domain).toBe("school.instructure.com");
     expect(saved?.token).toBe("my-secret-token");
   });
+
+  test("saveConfig uses legacy location if it exists", () => {
+    writeFileSync(
+      LEGACY_TEST_CONFIG_PATH,
+      JSON.stringify({
+        domain: "test-legacy.instructure.com",
+        token: "test-token-123",
+      }),
+    );
+
+    const result = saveConfig(
+      "test-legacy-updated.instructure.com",
+      "test-token-1234",
+    );
+
+    expect(result).toBe(true);
+    expect(fs.existsSync(XDG_TEST_CONFIG_PATH)).toBe(false);
+    expect(fs.existsSync(LEGACY_TEST_CONFIG_PATH)).toBe(true);
+
+    const persisted = JSON.parse(
+      fs.readFileSync(LEGACY_TEST_CONFIG_PATH, "utf8"),
+    );
+
+    expect(persisted["domain"]).toBe("test-legacy-updated.instructure.com");
+  });
+
+  test.if(os.platform() !== "win32")(
+    "saveConfig uses mode 600 on Linux/macOS",
+    () => {
+      saveConfig("school.instructure.com", "my-secret-token");
+
+      const permissions = fs.statSync(XDG_TEST_CONFIG_PATH).mode & 0o777;
+
+      expect(permissions).toBe(0o600);
+    },
+  );
 
   test("saveConfig strips https:// from domain", () => {
     saveConfig("https://school.instructure.com", "token");
@@ -164,7 +241,7 @@ describe("Config Library - Save Config", () => {
   test("saveConfig creates valid JSON", () => {
     saveConfig("test.instructure.com", "token");
 
-    const content = fs.readFileSync(TEST_CONFIG_PATH, "utf8");
+    const content = fs.readFileSync(XDG_TEST_CONFIG_PATH, "utf8");
     expect(() => JSON.parse(content)).not.toThrow();
   });
 
@@ -223,7 +300,7 @@ describe("Config Library - Delete Config", () => {
     saveConfig("test.instructure.com", "token");
     deleteConfig();
 
-    expect(fs.existsSync(TEST_CONFIG_PATH)).toBe(false);
+    expect(fs.existsSync(XDG_TEST_CONFIG_PATH)).toBe(false);
   });
 
   test("deleteConfig can be called multiple times", () => {
