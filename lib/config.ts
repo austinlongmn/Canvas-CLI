@@ -77,6 +77,7 @@ export function saveConfig(
   domain: string,
   token: string,
   tableTruncate?: boolean,
+  enableCache?: boolean,
 ): boolean {
   try {
     // Read existing config to preserve createdAt
@@ -89,6 +90,10 @@ export function saveConfig(
         tableTruncate !== undefined
           ? tableTruncate
           : (existingConfig?.tableTruncate ?? false),
+      enableCache:
+        enableCache !== undefined
+          ? enableCache
+          : (existingConfig?.enableCache ?? false),
       createdAt: existingConfig?.createdAt || new Date().toISOString(),
       lastUpdated: new Date().toISOString(),
     };
@@ -143,8 +148,18 @@ export function readConfig(): CanvasConfig | null {
       ) as CanvasConfig;
 
       // Backward compatibility: add tableTruncate if missing
+      let changedConfig = false;
       if (config.tableTruncate === undefined) {
         config.tableTruncate = false; // Default to wrap mode
+        changedConfig = true;
+      }
+
+      if (config.enableCache === undefined) {
+        config.enableCache = false;
+        changedConfig = true;
+      }
+
+      if (changedConfig) {
         // Save the updated config
         fs.writeFileSync(configFile, JSON.stringify(config, null, 2), {
           encoding: "utf8",

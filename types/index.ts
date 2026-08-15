@@ -9,6 +9,7 @@ export interface CanvasConfig {
   createdAt?: string;
   lastUpdated?: string;
   tableTruncate?: boolean;
+  enableCache?: boolean;
 }
 
 export interface InstanceConfig {

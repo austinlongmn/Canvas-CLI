@@ -7,6 +7,7 @@ import { Table, printInfo, printError, printSuccess } from "../lib/display.js";
 import { readConfig } from "../lib/config.js";
 import chalk from "chalk";
 import type { CanvasCourse, ListCoursesOptions } from "../types/index.js";
+import { getCache } from "../lib/cache.js";
 
 export async function listCourses(options: ListCoursesOptions): Promise<void> {
   try {
@@ -25,6 +26,9 @@ export async function listCourses(options: ListCoursesOptions): Promise<void> {
       "courses",
       queryParams,
     );
+
+    let cache = await getCache();
+    cache.courses = courses;
 
     if (!courses || courses.length === 0) {
       printError("No courses found.");
