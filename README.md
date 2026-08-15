@@ -74,7 +74,14 @@ The setup wizard will guide you through:
 
 ### Configuration
 
-The CLI stores your Canvas domain and API token in `~/.canvaslms-cli-config.json`. You can manage configuration with:
+The CLI stores your Canvas domain and API token in the following locations. If you had your configuration in the legacy `~/canvaslms-cli-config.json` location, the CLI will continue to use it until you move it to the new location.
+
+| Platform      | Config Location                                     |
+| ------------- | --------------------------------------------------- |
+| Windows       | `%LOCALAPPDATA%\caphefalumi.canvas-cli\config.json` |
+| macOS & Linux | `~/.config/caphefalumi.canvas-cli/config.json`      |
+
+You can manage configuration with:
 
 ```bash
 canvas config setup              # Initial setup wizard

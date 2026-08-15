@@ -7,8 +7,30 @@ import path from "path";
 import os from "os";
 import type { CanvasConfig, InstanceConfig } from "../types/index.js";
 
+export const APP_IDENTIFIER = "caphefalumi.canvas-cli";
+const FALLBACK_PATH = path.join(os.homedir(), ".canvaslms-cli-config.json");
+
 // Configuration file path in user's home directory
-const CONFIG_FILE = path.join(os.homedir(), ".canvaslms-cli-config.json");
+//
+// Falls back to previous ~/.canvaslms-cli-config.json if the new location
+// doesn't exist.
+export function getConfigPath() {
+  const xdgConfigHome =
+    process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config");
+  let configDir = path.join(xdgConfigHome, APP_IDENTIFIER);
+
+  if (os.platform() == "win32" && process.env.LOCALAPPDATA) {
+    configDir = path.join(process.env.LOCALAPPDATA, APP_IDENTIFIER);
+  }
+
+  let configFilename = path.join(configDir, "config.json");
+
+  if (!fs.existsSync(configFilename) && fs.existsSync(FALLBACK_PATH)) {
+    return FALLBACK_PATH;
+  } else {
+    return configFilename;
+  }
+}
 
 // Get default configuration structure
 export function getDefaultConfig(): CanvasConfig {
@@ -23,10 +45,11 @@ export function getDefaultConfig(): CanvasConfig {
 // Load configuration from file
 export function loadConfig(): InstanceConfig {
   try {
+    const configFilename = getConfigPath();
     // Load from config file
-    if (fs.existsSync(CONFIG_FILE)) {
+    if (fs.existsSync(configFilename)) {
       const configData: CanvasConfig = JSON.parse(
-        fs.readFileSync(CONFIG_FILE, "utf8"),
+        fs.readFileSync(configFilename, "utf8"),
       );
       if (configData.domain && configData.token) {
         // Clean up domain - remove https:// and trailing slashes
@@ -69,7 +92,13 @@ export function saveConfig(
       createdAt: existingConfig?.createdAt || new Date().toISOString(),
       lastUpdated: new Date().toISOString(),
     };
-    fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2), "utf8");
+
+    const configPath = getConfigPath();
+    fs.mkdirSync(path.dirname(configPath), { recursive: true });
+    fs.writeFileSync(getConfigPath(), JSON.stringify(config, null, 2), {
+      encoding: "utf8",
+      mode: 0o600,
+    });
     return true;
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
@@ -80,22 +109,23 @@ export function saveConfig(
 
 // Check if config file exists
 export function configExists(): boolean {
-  return fs.existsSync(CONFIG_FILE);
-}
-
-// Get config file path
-export function getConfigPath(): string {
-  return CONFIG_FILE;
+  return fs.existsSync(getConfigPath());
 }
 
 // Delete config file
 export function deleteConfig(): boolean {
   try {
-    if (fs.existsSync(CONFIG_FILE)) {
-      fs.unlinkSync(CONFIG_FILE);
-      return true;
+    const configPath = getConfigPath();
+    let deletedFile = false;
+    if (fs.existsSync(configPath)) {
+      fs.unlinkSync(configPath);
+      deletedFile = true;
     }
-    return false;
+    if (fs.existsSync(FALLBACK_PATH)) {
+      fs.unlinkSync(FALLBACK_PATH);
+      deletedFile = true;
+    }
+    return deletedFile;
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     console.error(`Error deleting configuration: ${errorMessage}`);
@@ -106,16 +136,20 @@ export function deleteConfig(): boolean {
 // Read current configuration (if exists)
 export function readConfig(): CanvasConfig | null {
   try {
-    if (fs.existsSync(CONFIG_FILE)) {
+    const configFile = getConfigPath();
+    if (fs.existsSync(configFile)) {
       const config = JSON.parse(
-        fs.readFileSync(CONFIG_FILE, "utf8"),
+        fs.readFileSync(configFile, "utf8"),
       ) as CanvasConfig;
 
       // Backward compatibility: add tableTruncate if missing
       if (config.tableTruncate === undefined) {
         config.tableTruncate = false; // Default to wrap mode
         // Save the updated config
-        fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2), "utf8");
+        fs.writeFileSync(configFile, JSON.stringify(config, null, 2), {
+          encoding: "utf8",
+          mode: 0o600,
+        });
       }
 
       return config;
