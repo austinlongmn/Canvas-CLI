@@ -202,6 +202,19 @@ describe("Config Library - Read Config", () => {
     expect(config).toHaveProperty("token");
     expect(config).toHaveProperty("createdAt");
     expect(config).toHaveProperty("lastUpdated");
+    expect(config).toHaveProperty("tableTruncate");
+    expect(config).toHaveProperty("enableCache");
+  });
+
+  test("readConfig uses proper defaults", () => {
+    saveConfig("test.instructure.com", "token");
+
+    const config = readConfig();
+    expect(config).toHaveProperty("tableTruncate");
+    expect(config).toHaveProperty("enableCache");
+
+    expect(config?.tableTruncate).toBe(false);
+    expect(config?.enableCache).toBe(false);
   });
 });
 

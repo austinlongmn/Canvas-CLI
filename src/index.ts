@@ -30,6 +30,7 @@ import { starCourse, unstarCourse } from "../commands/star.js";
 import { calculateOverallGPA, calculateWhatIfGrade } from "../commands/gpa.js";
 import { downloadContent } from "../commands/download.js";
 import { requireConfig } from "../lib/config-validator.js";
+import { persistCache } from "../lib/cache.js";
 
 const program = new Command();
 
@@ -260,4 +261,9 @@ program
   .action(requireConfig(downloadContent));
 
 // Parse command line arguments
-program.parseAsync();
+(async () => {
+  await program.parseAsync();
+  await persistCache();
+})().catch((err) => {
+  console.error("An unexpected error occured:", err);
+});

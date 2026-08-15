@@ -90,6 +90,10 @@ canvas config set <key> <value>  # Set a configuration value (domain, token, tru
 
 You can toggle this during `canvas config setup`, `canvas config edit`, or use `canvas config set truncate <true|false>`.
 
+**Caching:**
+
+Enabling caching currently allows for the CLI to cache your current courses so that, on subcommands scoped to a course, the lookup can be much faster. The courses will not updated automatically, so you will need to run `canvas courses -a` to refresh the cache.
+
 ### Common Commands
 
 ```bash

@@ -44,6 +44,10 @@ export async function showConfig(): Promise<void> {
           (config.tableTruncate !== false ? "Enabled" : "Disabled"),
       );
       console.log(
+        chalk.white("  Caching: ") +
+          (config.enableCache === true ? "Enabled" : "Disabled"),
+      );
+      console.log(
         chalk.white("  Created: ") +
           (config.createdAt
             ? new Date(config.createdAt).toLocaleString()
@@ -222,6 +226,10 @@ export async function editConfig(): Promise<void> {
         (config.tableTruncate !== false ? "Enabled" : "Disabled") +
         "\n",
     );
+    console.log(
+      chalk.white("  Caching: ") +
+        (config.enableCache === true ? "Enabled" : "Disabled"),
+    );
 
     const newDomain = await askQuestion(
       rl,
@@ -261,6 +269,24 @@ export async function editConfig(): Promise<void> {
         truncationAnswer.toLowerCase() !== "no";
     }
 
+    const changeCacheEnabled = await askQuestion(
+      rl,
+      "Change cache status? (y/N): ",
+    );
+    let cacheEnabled = config.enableCache;
+
+    if (
+      changeCacheEnabled.toLowerCase() === "y" ||
+      changeCacheEnabled.toLowerCase() === "yes"
+    ) {
+      const cacheAnswer = await askQuestion(
+        rl,
+        "Enable caching (cache resources for faster responses; see documentation for caveats)? (Y/n): ",
+      );
+
+      cacheEnabled = cacheAnswer !== "n" && cacheAnswer !== "no";
+    }
+
     console.log(chalk.cyan("New configuration:"));
     console.log(chalk.white("  Domain: ") + domain);
     console.log(
@@ -278,7 +304,7 @@ export async function editConfig(): Promise<void> {
       return;
     }
 
-    const saved = saveConfig(domain, token, tableTruncate);
+    const saved = saveConfig(domain, token, tableTruncate, cacheEnabled);
     if (saved) {
       console.log(chalk.green("Success: Configuration updated successfully!"));
     }
@@ -372,7 +398,12 @@ export function setConfigValue(key: string, value: string): void {
         );
         return;
       }
-      saved = saveConfig(domain, config.token, config.tableTruncate);
+      saved = saveConfig(
+        domain,
+        config.token,
+        config.tableTruncate,
+        config.enableCache,
+      );
       if (saved) {
         console.log(chalk.green(`Success: Domain updated to "${domain}".`));
       }
@@ -387,7 +418,12 @@ export function setConfigValue(key: string, value: string): void {
         );
         return;
       }
-      saved = saveConfig(config.domain, value, config.tableTruncate);
+      saved = saveConfig(
+        config.domain,
+        value,
+        config.tableTruncate,
+        config.enableCache,
+      );
       if (saved) {
         console.log(chalk.green("Success: API token updated."));
         console.log(chalk.cyan("Token: " + value.substring(0, 10) + "..."));
@@ -423,7 +459,12 @@ export function setConfigValue(key: string, value: string): void {
         return;
       }
 
-      saved = saveConfig(config.domain, config.token, tableTruncate);
+      saved = saveConfig(
+        config.domain,
+        config.token,
+        tableTruncate,
+        config.enableCache,
+      );
       if (saved) {
         console.log(
           chalk.green(
@@ -441,10 +482,61 @@ export function setConfigValue(key: string, value: string): void {
       break;
     }
 
+    case "cache": {
+      // Parse the value as boolean
+      const normalizedValue = value.toLowerCase();
+      let enableCache: boolean;
+
+      if (
+        normalizedValue === "true" ||
+        normalizedValue === "yes" ||
+        normalizedValue === "y" ||
+        normalizedValue === "1"
+      ) {
+        enableCache = true;
+      } else if (
+        normalizedValue === "false" ||
+        normalizedValue === "no" ||
+        normalizedValue === "n" ||
+        normalizedValue === "0"
+      ) {
+        enableCache = false;
+      } else {
+        console.log(
+          chalk.red(
+            `Invalid value: "${value}". Use true/false, yes/no, or y/n.`,
+          ),
+        );
+        return;
+      }
+
+      saved = saveConfig(
+        config.domain,
+        config.token,
+        config.tableTruncate,
+        enableCache,
+      );
+      if (saved) {
+        console.log(
+          chalk.green(
+            `Success: Caching ${enableCache ? "enabled" : "disabled"}.`,
+          ),
+        );
+        console.log(
+          chalk.cyan(
+            enableCache
+              ? "Content will be served faster at the cost of needing manual refreshing."
+              : "Content will be as up-to-date as possible at the cost of being served slower.",
+          ),
+        );
+      }
+      break;
+    }
+
     default:
       console.log(
         chalk.red(
-          `Unknown configuration key: "${key}". Valid keys: domain, token, truncate`,
+          `Unknown configuration key: "${key}". Valid keys: domain, token, truncate, cache`,
         ),
       );
       return;

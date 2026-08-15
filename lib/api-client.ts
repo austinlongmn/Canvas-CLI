@@ -9,6 +9,7 @@ import type { CanvasCourse } from "../types/index.js";
 import chalk from "chalk";
 import { askQuestion } from "../index.js";
 import readline from "readline";
+import { CacheData, getCache } from "./cache.js";
 
 /**
  * Get a specific course by name, prompting user if multiple matches found
@@ -74,7 +75,10 @@ export async function getCanvasCourse(
 
 export async function getCanvasCourses(
   getAllCourse: boolean,
+  noCache: boolean = false,
 ): Promise<CanvasCourse[]> {
+  let cache: CacheData | null = !noCache ? await getCache() : null;
+
   const queryParams = [
     "enrollment_state=active",
     "per_page=100",
@@ -82,11 +86,14 @@ export async function getCanvasCourses(
     "include[]=favorites",
   ];
 
-  const courses = await makeCanvasRequest<CanvasCourse[]>(
-    "get",
-    "courses",
-    queryParams,
-  );
+  const courses =
+    cache?.courses == null
+      ? await makeCanvasRequest<CanvasCourse[]>("get", "courses", queryParams)
+      : cache.courses;
+
+  if (cache) {
+    cache.courses = courses;
+  }
 
   return getAllCourse ? courses : courses.filter((c) => c.is_favorite);
 }
