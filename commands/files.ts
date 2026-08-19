@@ -326,16 +326,14 @@ export async function showFiles(
     let course: CanvasCourse | undefined;
 
     if (!courseName) {
-      const result = await pickCourse({
-        title: "\nLoading your courses, please wait...",
-        showAll: options.all,
-      });
-      if (!result) return;
-
-      course = result.course;
-      result.rl.close();
+      course =
+        (await pickCourse({
+          title: "\nLoading your courses, please wait...",
+          showAll: options.all,
+        })) ?? undefined;
+      if (!course) return;
     } else {
-      const rl = createReadlineInterface();
+      using rl = createReadlineInterface();
       course = await getCanvasCourse(courseName, rl);
       if (!course) {
         return;
@@ -428,7 +426,7 @@ export async function showFiles(
     table.render();
 
     // Offer download option
-    const rl = createReadlineInterface();
+    using rl = createReadlineInterface();
     console.log("");
     const answer = await askQuestion(
       rl,

@@ -68,7 +68,7 @@ export async function showConfig(): Promise<void> {
 }
 
 export async function setupConfig(): Promise<void> {
-  const rl = createReadlineInterface();
+  using rl = createReadlineInterface();
 
   try {
     console.log(chalk.cyan.bold("\n" + "-".repeat(60)));
@@ -190,13 +190,11 @@ export async function setupConfig(): Promise<void> {
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     console.error(chalk.red("Error: Setup failed: ") + errorMessage);
-  } finally {
-    rl.close();
   }
 }
 
 export async function editConfig(): Promise<void> {
-  const rl = createReadlineInterface();
+  using rl = createReadlineInterface();
 
   try {
     if (!configExists()) {
@@ -311,8 +309,6 @@ export async function editConfig(): Promise<void> {
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     console.error(chalk.red("Error: Edit failed: ") + errorMessage);
-  } finally {
-    rl.close();
   }
 }
 

@@ -269,7 +269,7 @@ export async function showGrades(
   try {
     if (courseName) {
       // Show grades for specific course with detailed assignment breakdown
-      const rl = createReadlineInterface();
+      using rl = createReadlineInterface();
       const course = await getCanvasCourse(courseName, rl);
       if (!course) {
         return;
@@ -277,7 +277,7 @@ export async function showGrades(
       await showDetailedGrades(course.id.toString(), options);
     } else {
       // Interactive course selection or show summary for all courses
-      const rl = createReadlineInterface();
+      using rl = createReadlineInterface();
 
       console.log(chalk.cyan.bold("\n" + "=".repeat(80)));
       console.log(chalk.cyan.bold("Loading your courses, please wait..."));

@@ -3,7 +3,7 @@
  */
 
 import { makeCanvasRequest } from "../lib/api-client.js";
-import { createReadlineInterface, askQuestion } from "../lib/interactive.js";
+import { askQuestion, createReadlineInterface } from "../lib/interactive.js";
 import {
   pickCourse,
   displayAnnouncements,
@@ -24,7 +24,7 @@ export async function showAnnouncements(
   courseName?: string,
   options: ShowAnnouncementsOptions = {},
 ): Promise<void> {
-  let rl: ReturnType<typeof createReadlineInterface> | null = null;
+  using rl = createReadlineInterface();
 
   try {
     const limit = parseInt(options.limit || "5") || 5;
@@ -32,7 +32,6 @@ export async function showAnnouncements(
 
     // Handle --all flag: fetch announcements from all courses
     if (options.all) {
-      rl = createReadlineInterface();
       printInfo("Loading announcements from all courses...");
 
       // Fetch all active courses
@@ -44,7 +43,6 @@ export async function showAnnouncements(
 
       if (!courses || courses.length === 0) {
         printWarning("No courses found.");
-        rl?.close();
         return;
       }
 
@@ -63,7 +61,6 @@ export async function showAnnouncements(
 
       if (!announcements || announcements.length === 0) {
         printWarning("No announcements found across all courses.");
-        rl?.close();
         return;
       }
 
@@ -72,14 +69,13 @@ export async function showAnnouncements(
       );
     } else {
       // Single-course logic using pickCourse
-      const result = await pickCourse({
+      const course = await pickCourse({
         courseName: courseName,
       });
 
-      if (!result) return;
+      if (!course) return;
 
-      const selectedCourseId = result.course.id.toString();
-      rl = result.rl;
+      const selectedCourseId = course.id.toString();
 
       printInfo("Loading announcements...");
 
@@ -91,7 +87,6 @@ export async function showAnnouncements(
 
       if (!announcements || announcements.length === 0) {
         printWarning("No announcements found for this course.");
-        rl?.close();
         return;
       }
 
@@ -123,7 +118,7 @@ export async function showAnnouncements(
     );
 
     const annChoice = await askQuestion(
-      rl!,
+      rl,
       chalk.bold.cyan(
         "\nEnter announcement number to view details (0 to exit): ",
       ),
@@ -134,14 +129,12 @@ export async function showAnnouncements(
 
     if (!annChoice.trim() || annChoice === "0") {
       printWarning("Exiting announcements viewer.");
-      rl?.close();
       return;
     }
 
     const annIndex = parseInt(annChoice) - 1;
     if (annIndex < 0 || annIndex >= announcements.length) {
       printError("Invalid announcement selection.");
-      rl?.close();
       return;
     }
 

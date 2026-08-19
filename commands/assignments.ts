@@ -211,6 +211,7 @@ async function listAllCoursesAssignments(
 
     table.render();
     printSeparator("=");
+    console.warn("After rendering");
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     printError(`Error fetching assignments: ${errorMessage}`);
@@ -231,16 +232,14 @@ export async function listAssignments(
     let selectedCourseId: string;
 
     if (!courseName) {
-      const result = await pickCourse({
+      const course = await pickCourse({
         title: "\nLoading your courses, please wait...",
       });
-      if (!result) return;
+      if (!course) return;
 
-      course = result.course;
       selectedCourseId = course.id.toString();
-      result.rl.close();
     } else {
-      const rl = createReadlineInterface();
+      using rl = createReadlineInterface();
       course = await getCanvasCourse(courseName, rl);
       if (!course) {
         return;

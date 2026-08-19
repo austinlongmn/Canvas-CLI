@@ -129,16 +129,14 @@ export async function bulkDownload(
   options: DownloadOptions = {},
 ): Promise<void> {
   try {
-    const result = await pickCourse({
+    const course = await pickCourse({
       showAll: options.all,
       courseName: courseName,
     });
 
-    if (!result) return;
+    if (!course) return;
 
-    const course = result.course;
     const selectedCourseId = course.id.toString();
-    result.rl.close();
 
     printSeparator("=");
     printInfo(`Downloading files from: ${course?.name || selectedCourseId}`);

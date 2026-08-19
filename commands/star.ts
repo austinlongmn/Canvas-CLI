@@ -15,7 +15,7 @@ import type { CanvasCourse } from "../types/index.js";
  * Star a course
  */
 export async function starCourse(courseName?: string): Promise<void> {
-  const rl = createReadlineInterface();
+  using rl = createReadlineInterface();
 
   try {
     console.log(chalk.cyan.bold("\n" + "-".repeat(60)));
@@ -97,7 +97,7 @@ export async function starCourse(courseName?: string): Promise<void> {
  * Unstar a course
  */
 export async function unstarCourse(courseName?: string): Promise<void> {
-  const rl = createReadlineInterface();
+  using rl = createReadlineInterface();
 
   try {
     console.log(chalk.cyan.bold("\n" + "-".repeat(60)));

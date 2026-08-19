@@ -1145,15 +1145,12 @@ export async function downloadModules(
   options: ModulesDownloadOptions = {},
 ): Promise<void> {
   try {
-    const result = await pickCourse({
+    const course = await pickCourse({
       showAll: options.all,
       courseName: courseName,
     });
 
-    if (!result) return;
-
-    const course = result.course;
-    result.rl.close();
+    if (!course) return;
 
     await downloadModulesContent(course, options);
   } catch (error) {

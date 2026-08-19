@@ -14,7 +14,7 @@ async function ensureConfig(): Promise<boolean> {
     console.log("No Canvas configuration found!");
     console.log("\nLet's set up your Canvas CLI configuration...\n");
 
-    const rl = createReadlineInterface();
+    using rl = createReadlineInterface();
     const setup = await askQuestion(
       rl,
       "Would you like to set up your configuration now? (Y/n): ",

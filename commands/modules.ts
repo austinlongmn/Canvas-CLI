@@ -92,16 +92,14 @@ export async function showModules(
   options: ModulesOptions = {},
 ): Promise<void> {
   try {
-    const result = await pickCourse({
+    const course = await pickCourse({
       showAll: options.all,
       courseName: courseName,
     });
 
-    if (!result) return;
+    if (!course) return;
 
-    const course = result.course;
     const courseId = course.id;
-    result.rl.close();
 
     printInfo("\n" + "-".repeat(60));
     printInfo("Loading course content...");
@@ -153,7 +151,7 @@ export async function showModules(
     );
 
     // Create readline interface for user input
-    const rl = createReadlineInterface();
+    using rl = createReadlineInterface();
 
     const columns: ColumnDefinition[] = [
       { key: "module", header: "Module", flex: 1, minWidth: 15 },

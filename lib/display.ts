@@ -525,11 +525,6 @@ export interface CoursePickerOptions {
   courseName?: string; // Optional course name to search for
 }
 
-export interface CoursePickerResult {
-  course: CanvasCourse;
-  rl: ReturnType<typeof createReadlineInterface>;
-}
-
 /**
  * Display courses in a formatted table
  */
@@ -560,103 +555,105 @@ export function displayCourses(
  */
 export async function pickCourse(
   options: CoursePickerOptions = {},
-): Promise<CoursePickerResult | null> {
-  const rl = createReadlineInterface();
+): Promise<CanvasCourse | null> {
+  using rl = createReadlineInterface();
 
-  // Set default title based on whether courseName is provided
-  const defaultTitle = options.courseName
-    ? `\nSearching for course: ${options.courseName}...`
-    : "\nLoading your courses...";
+  try {
+    // Set default title based on whether courseName is provided
+    const defaultTitle = options.courseName
+      ? `\nSearching for course: ${options.courseName}...`
+      : "\nLoading your courses...";
 
-  console.log(chalk.cyan.bold(options.title || defaultTitle));
+    console.log(chalk.cyan.bold(options.title || defaultTitle));
 
-  const queryParams = ["enrollment_state=active", "include[]=favorites"];
+    const queryParams = ["enrollment_state=active", "include[]=favorites"];
 
-  const courses = await makeCanvasRequest<CanvasCourse[]>(
-    "get",
-    "courses",
-    queryParams,
-  );
-
-  if (!courses || courses.length === 0) {
-    console.log(chalk.red("Error: No courses found."));
-    rl.close();
-    return null;
-  }
-
-  let displayCourses = courses;
-
-  // If courseName is provided, filter by name match
-  if (options.courseName) {
-    const searchTerm = options.courseName.toLowerCase();
-    let matches = courses.filter((course) =>
-      course.name.toLowerCase().includes(searchTerm),
+    const courses = await makeCanvasRequest<CanvasCourse[]>(
+      "get",
+      "courses",
+      queryParams,
     );
 
-    if (matches.length === 0) {
-      console.log(
-        chalk.red(`Error: No courses found matching "${options.courseName}".`),
-      );
-      rl.close();
+    if (!courses || courses.length === 0) {
+      console.log(chalk.red("Error: No courses found."));
       return null;
-    } else if (matches.length === 1) {
-      const selectedCourse = matches[0]!;
-      console.log(chalk.green(`✓ Using course: ${selectedCourse.name}\n`));
-      return { course: selectedCourse, rl };
-    } else {
-      // Multiple matches - let user choose
-      console.log(
-        chalk.yellow(
-          `\nFound ${matches.length} courses matching "${options.courseName}":\n`,
-        ),
+    }
+
+    let displayCourses = courses;
+
+    // If courseName is provided, filter by name match
+    if (options.courseName) {
+      const searchTerm = options.courseName.toLowerCase();
+      let matches = courses.filter((course) =>
+        course.name.toLowerCase().includes(searchTerm),
       );
-      displayCourses = matches;
+
+      if (matches.length === 0) {
+        console.log(
+          chalk.red(
+            `Error: No courses found matching "${options.courseName}".`,
+          ),
+        );
+        return null;
+      } else if (matches.length === 1) {
+        const selectedCourse = matches[0]!;
+        console.log(chalk.green(`✓ Using course: ${selectedCourse.name}\n`));
+        return selectedCourse;
+      } else {
+        // Multiple matches - let user choose
+        console.log(
+          chalk.yellow(
+            `\nFound ${matches.length} courses matching "${options.courseName}":\n`,
+          ),
+        );
+        displayCourses = matches;
+      }
+    } else if (!options.showAll) {
+      // No courseName - show starred courses if available
+      const starred = courses.filter((c) => c.is_favorite);
+      if (starred.length > 0) {
+        displayCourses = starred;
+      }
     }
-  } else if (!options.showAll) {
-    // No courseName - show starred courses if available
-    const starred = courses.filter((c) => c.is_favorite);
-    if (starred.length > 0) {
-      displayCourses = starred;
+
+    console.log(chalk.green(`✓ Found ${displayCourses.length} course(s).`));
+
+    // Calculate content width, capped to terminal width
+    // Display courses table - flex will adapt to terminal width
+    const table = new Table([
+      { key: "name", header: "Course Name", flex: 1, minWidth: 15 },
+    ]);
+    displayCourses.forEach((course) => table.addRow({ name: course.name }));
+    table.renderWithResize();
+
+    const prompt = options.prompt || chalk.bold.cyan("\nEnter course number: ");
+    const courseChoice = await askQuestion(rl, prompt);
+
+    // Stop watching for resize after user input
+    table.stopWatching();
+
+    if (
+      !courseChoice.trim() ||
+      courseChoice === ".." ||
+      courseChoice.toLowerCase() === "back"
+    ) {
+      console.log(chalk.red("No course selected. Exiting..."));
+      return null;
     }
-  }
 
-  console.log(chalk.green(`✓ Found ${displayCourses.length} course(s).`));
+    const courseIndex = parseInt(courseChoice) - 1;
+    if (courseIndex < 0 || courseIndex >= displayCourses.length) {
+      console.log(chalk.red("Invalid course selection."));
+      return null;
+    }
 
-  // Calculate content width, capped to terminal width
-  // Display courses table - flex will adapt to terminal width
-  const table = new Table([
-    { key: "name", header: "Course Name", flex: 1, minWidth: 15 },
-  ]);
-  displayCourses.forEach((course) => table.addRow({ name: course.name }));
-  table.renderWithResize();
+    const selectedCourse = displayCourses[courseIndex]!;
+    console.log(chalk.green(`✓ Selected: ${selectedCourse.name}\n`));
 
-  const prompt = options.prompt || chalk.bold.cyan("\nEnter course number: ");
-  const courseChoice = await askQuestion(rl, prompt);
-
-  // Stop watching for resize after user input
-  table.stopWatching();
-
-  if (
-    !courseChoice.trim() ||
-    courseChoice === ".." ||
-    courseChoice.toLowerCase() === "back"
-  ) {
-    console.log(chalk.red("No course selected. Exiting..."));
+    return selectedCourse;
+  } finally {
     rl.close();
-    return null;
   }
-
-  const courseIndex = parseInt(courseChoice) - 1;
-  if (courseIndex < 0 || courseIndex >= displayCourses.length) {
-    console.log(chalk.red("Invalid course selection."));
-    rl.close();
-    return null;
-  }
-
-  const selectedCourse = displayCourses[courseIndex]!;
-  console.log(chalk.green(`✓ Selected: ${selectedCourse.name}\n`));
-
-  return { course: selectedCourse, rl };
 }
 
 // ============================================================================

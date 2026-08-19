@@ -10,7 +10,11 @@ import {
   printSeparator,
 } from "../lib/display.js";
 import chalk from "chalk";
-import type { CanvasCourse, CanvasEnrollment } from "../types/index.js";
+import type {
+  CanvasCourse,
+  CanvasEnrollment,
+  ReadlineInterface,
+} from "../types/index.js";
 
 interface CourseGrade {
   courseName: string;
@@ -75,7 +79,7 @@ function letterGradeToGPA(
 export async function calculateWhatIfGrade(): Promise<void> {
   try {
     const { createReadlineInterface } = await import("../lib/interactive.js");
-    const rl = createReadlineInterface();
+    using rl: ReadlineInterface = createReadlineInterface();
 
     printSeparator("=");
     printInfo("Grade Calculator - What grade do I need?");
